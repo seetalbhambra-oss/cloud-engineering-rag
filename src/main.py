@@ -2,17 +2,18 @@ from src.llm import BedrockLLM
 
 
 def main():
+    try:
+        question = input("Ask a question: ").strip()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return
+
+    if not question:
+        print("Please enter a question.")
+        return
+
     llm = BedrockLLM()
-
-    prompt = (
-        "Explain the difference between an AWS "
-        "Application Load Balancer and a Network "
-        "Load Balancer in under 150 words."
-    )
-
-    answer = llm.generate(prompt)
-
-    print(answer)
+    print(llm.generate(question))
 
 
 if __name__ == "__main__":
