@@ -2,7 +2,7 @@
 
 from contextlib import closing
 from os import devnull
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 import boto3
 import pytest
@@ -48,7 +48,15 @@ def bedrock(runtime, monkeypatch):
             factory.assert_called_once_with(
                 profile_name="offline", region_name="eu-north-1"
             )
-            factory.return_value.client.assert_called_once_with("bedrock-runtime")
+            client = factory.return_value.client
+            client.assert_called_once_with("bedrock-runtime", config=ANY)
+            config = client.call_args.kwargs["config"]
+            assert config.connect_timeout == 5
+            assert config.read_timeout == 60
+            assert config.retries == {
+                "mode": "standard",
+                "total_max_attempts": 3,
+            }
         yield llm, stub
         stub.assert_no_pending_responses()
 

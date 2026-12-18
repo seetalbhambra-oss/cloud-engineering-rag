@@ -10,9 +10,9 @@ The application accepts a question in the terminal and sends it directly to Amaz
 | --- | --- |
 | Project setup | Python 3.12, dependencies managed with uv, and environment-based configuration |
 | Bedrock client | Supports configurable temperature and output length |
-| Terminal input | Accepts one question per run and skips blank input |
+| Terminal input | Accepts repeated questions until you type `exit` |
 | Temperature experiment | Runs three independent requests at each of three temperatures |
-| Offline checks | 16 tests passed using mocks and stubbed Bedrock responses. Ruff passed |
+| Offline checks | 33 tests passed using mocks and stubbed Bedrock responses. Ruff passed |
 | Live inference | All nine Nova Lite calls succeeded on 18 December after AWS updated the quotas |
 
 ### Inference observability
@@ -31,11 +31,15 @@ The original nine runs predate this instrumentation. Several answers appeared in
 
 A later live test asked “What is an AWS NAT Gateway?” Nova Lite reported 7 input tokens, 478 output tokens, 485 total tokens and 2,273 ms of latency. The stop reason was `end_turn`, so the model finished naturally within the 500-token output limit.
 
+### Input validation
+
+Before calling Bedrock, `generate()` checks that `prompt` contains non-whitespace text, `temperature` is a number from 0 to 1 inclusive, and `max_tokens` is a positive integer. Booleans are rejected for both numeric settings. Invalid types raise `TypeError` and invalid values raise `ValueError` locally. Model-specific token limits still apply.
+
 ### AWS API failures
 
 If Converse raises a botocore `ClientError`, `generate()` raises `BedrockError` with the AWS error code, message and request ID when available. The original exception is available through `__cause__`. Successful calls still return `InferenceResult`.
 
-The single-question command exits with an error message. The experiment prints each failure to stderr, continues with the remaining trials and exits with a nonzero status if any trial failed. The client leaves retries to the AWS SDK.
+The interactive assistant displays the error and prompts for another question. The experiment prints each failure to stderr, continues with the remaining trials and exits with a nonzero status if any trial failed. The Bedrock client sets a 5-second connection timeout and a 60-second read timeout per attempt. It uses standard SDK retries with up to three total attempts per call (the initial request plus up to two retries). Retryable failures use exponential backoff.
 
 ## Run locally
 
@@ -56,7 +60,7 @@ uv run ruff check .
 
 | Test file | Tests | Coverage |
 | --- | ---: | --- |
-| `tests/test_inference.py` | 9 | Uses `unittest.mock` to check response parsing, terminal output, error handling and the nine-call experiment |
+| `tests/test_inference.py` | 26 | Uses `unittest.mock` to check input validation, response parsing, terminal output, error handling and the nine-call experiment |
 | `tests/test_llm.py` | 7 | Uses `botocore.stub.Stubber` to check Converse request parameters, natural and filtered responses, and guidance for five AWS errors |
 
 To run only the Bedrock client tests, use `uv run python -m pytest tests/test_llm.py -v`.
@@ -73,13 +77,13 @@ AWS_REGION=eu-north-1
 BEDROCK_MODEL_ID=amazon.nova-lite-v1:0
 ```
 
-### Ask one question
+### Ask questions
 
 ```bash
 uv run python -m src.main
 ```
 
-At the prompt, enter a question such as “What is an AWS NAT Gateway?” The application uses temperature `0.2` and allows up to 500 output tokens.
+At the prompt, enter a question such as “What is an AWS NAT Gateway?” Each question is independent. Type `exit` or press Ctrl+C to quit. The application uses temperature `0.2` and allows up to 500 output tokens.
 
 ### Compare temperatures
 

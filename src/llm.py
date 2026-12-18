@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 import boto3
+from botocore.config import Config
 from botocore.exceptions import ClientError
 
 
@@ -58,7 +59,14 @@ class BedrockLLM:
             region_name=settings.aws_region,
         )
 
-        self.client = session.client("bedrock-runtime")
+        self.client = session.client(
+            "bedrock-runtime",
+            config=Config(
+                connect_timeout=5,
+                read_timeout=60,
+                retries={"mode": "standard", "total_max_attempts": 3},
+            ),
+        )
         self.model_id = settings.model_id
 
     def generate(
@@ -67,6 +75,22 @@ class BedrockLLM:
         temperature: float = 0.2,
         max_tokens: int = 500,
     ) -> InferenceResult:
+        """Validate inputs locally before submitting a Converse request."""
+        if not isinstance(prompt, str):
+            raise TypeError("prompt must be a string")
+        if not prompt.strip():
+            raise ValueError("prompt must contain non-whitespace text")
+
+        if isinstance(temperature, bool) or not isinstance(temperature, (int, float)):
+            raise TypeError("temperature must be a number")
+        if not 0 <= temperature <= 1:
+            raise ValueError("temperature must be between 0 and 1 inclusive")
+
+        if isinstance(max_tokens, bool) or not isinstance(max_tokens, int):
+            raise TypeError("max_tokens must be an integer")
+        if max_tokens < 1:
+            raise ValueError("max_tokens must be at least 1")
+
         try:
             response = self.client.converse(
                 modelId=self.model_id,
