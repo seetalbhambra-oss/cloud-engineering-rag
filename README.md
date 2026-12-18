@@ -2,7 +2,7 @@
 
 A Python command-line project for answering cloud engineering questions with Amazon Bedrock. The goal is to use retrieval-augmented generation (RAG) to ground answers in relevant passages from cloud documentation and cite the sources.
 
-## Progress as of 16 December 2026
+## Progress as of 18 December 2026
 
 The application accepts a question in the terminal and sends it directly to Amazon Nova Lite through the Bedrock Converse API. Document retrieval and citations are still planned.
 
@@ -12,14 +12,30 @@ The application accepts a question in the terminal and sends it directly to Amaz
 | Bedrock client | Supports configurable temperature and output length |
 | Terminal input | Accepts one question per run and skips blank input |
 | Temperature experiment | Runs three independent requests at each of three temperatures |
-| Offline checks | Verified prompt handling and the nine-call sequence with a mocked client |
-| Live inference | Blocked by the daily token quota. All nine experiment requests were throttled |
+| Offline checks | 16 tests passed using mocks and stubbed Bedrock responses. Ruff passed |
+| Live inference | All nine Nova Lite calls succeeded on 18 December after AWS updated the quotas |
 
-### Bedrock quota
+### Inference observability
 
-AWS returned `ThrottlingException: Too many tokens per day` during the latest live test. The request for 500,000 cross-region tokens per minute in Stockholm (`eu-north-1`) has status `CASE_OPENED`. An hourly AWS workflow monitors the request and sends an email when AWS reaches a decision.
+`BedrockLLM.generate()` returns an immutable `InferenceResult`. Use `result.text` for the answer and `result.summary()` for a human-readable summary. Both terminal commands print these separately.
 
-The request covers a different limit from the daily quota in the error. The example below also uses the direct model ID. Before repeating the experiment, verify the daily and request limits, check whether the EU inference profile is needed, and confirm that one question returns an answer.
+| Fields | Meaning |
+| --- | --- |
+| `model_id`, `temperature`, `max_tokens` | Model and settings sent to Bedrock |
+| `input_tokens`, `output_tokens`, `total_tokens` | Token counts reported by Bedrock |
+| `latency_ms` | Bedrock-reported latency in milliseconds, excluding client-side overhead |
+| `stop_reason` | Why generation ended. A value of `max_tokens` means the answer reached the output limit |
+| `request_id` | AWS request identifier when available |
+
+The original nine runs predate this instrumentation. Several answers appeared incomplete. Repeat the experiment to capture stop reasons and distinguish an output limit from a natural ending.
+
+A later live test asked “What is an AWS NAT Gateway?” Nova Lite reported 7 input tokens, 478 output tokens, 485 total tokens and 2,273 ms of latency. The stop reason was `end_turn`, so the model finished naturally within the 500-token output limit.
+
+### AWS API failures
+
+If Converse raises a botocore `ClientError`, `generate()` raises `BedrockError` with the AWS error code, message and request ID when available. The original exception is available through `__cause__`. Successful calls still return `InferenceResult`.
+
+The single-question command exits with an error message. The experiment prints each failure to stderr, continues with the remaining trials and exits with a nonzero status if any trial failed. The client leaves retries to the AWS SDK.
 
 ## Run locally
 
@@ -29,7 +45,27 @@ Install Python 3.12 and uv, then run the following from the repository root.
 uv sync --locked
 ```
 
-Create a local `.env` file. Replace `ai-lab` with an authenticated AWS profile that can invoke the model. Git ignores this file.
+### Run offline checks
+
+Run these commands from the repository root. The tests require no AWS credentials or `.env` file and make no live Bedrock calls.
+
+```bash
+uv run python -m pytest -v
+uv run ruff check .
+```
+
+| Test file | Tests | Coverage |
+| --- | ---: | --- |
+| `tests/test_inference.py` | 9 | Uses `unittest.mock` to check response parsing, terminal output, error handling and the nine-call experiment |
+| `tests/test_llm.py` | 7 | Uses `botocore.stub.Stubber` to check Converse request parameters, natural and filtered responses, and guidance for five AWS errors |
+
+To run only the Bedrock client tests, use `uv run python -m pytest tests/test_llm.py -v`.
+
+If `uv run pytest -v` fails during collection with `ModuleNotFoundError: No module named 'src'`, use the `python -m pytest` command above. It includes the current directory on Python’s import path.
+
+### Configure live inference
+
+Create a local `.env` file in the repository root. Replace `ai-lab` with an authenticated AWS profile that can invoke the model. Git ignores this file.
 
 ```dotenv
 AWS_PROFILE=ai-lab
@@ -59,7 +95,7 @@ The script makes three independent calls at each temperature (`0.0`, `0.5`, and 
 
 ## Next milestones
 
-1. Verify live inference and record the temperature comparison.
+1. Compare token counts, latency and stop reasons across temperature settings.
 2. Load cloud documentation and split it into passages with source metadata.
 3. Generate embeddings, index the passages and test retrieval against sample questions.
 4. Pass retrieved passages to Bedrock and evaluate whether citations support each answer.

@@ -1,4 +1,4 @@
-from src.llm import BedrockLLM
+from src.llm import BedrockError, BedrockLLM
 
 
 def main():
@@ -13,7 +13,12 @@ def main():
         return
 
     llm = BedrockLLM()
-    print(llm.generate(question))
+    try:
+        result = llm.generate(question)
+    except BedrockError as exc:
+        raise SystemExit(str(exc)) from None
+    print(result.text)
+    print(result.summary())
 
 
 if __name__ == "__main__":

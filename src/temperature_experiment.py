@@ -1,8 +1,8 @@
 """Compare nine independent answers to one question using the configured model."""
 
-from botocore.exceptions import ClientError
+import sys
 
-from src.llm import BedrockLLM
+from src.llm import BedrockError, BedrockLLM
 
 
 def run_experiment(llm, question: str) -> int:
@@ -11,12 +11,12 @@ def run_experiment(llm, question: str) -> int:
         for run in range(1, 4):
             print(f"\nTemperature {temperature} | Run {run}/3", flush=True)
             try:
-                answer = llm.generate(question, temperature=temperature, max_tokens=500)
-            except ClientError as exc:
-                error = exc.response["Error"]
-                print(f"{error['Code']}: {error['Message']}")
+                result = llm.generate(question, temperature=temperature, max_tokens=500)
+            except BedrockError as exc:
+                print(exc, file=sys.stderr)
             else:
-                print(answer)
+                print(result.text)
+                print(result.summary())
                 successes += 1
     print(f"\nReceived {successes}/9 answers.")
     return successes
