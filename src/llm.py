@@ -1,8 +1,12 @@
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
+
+if TYPE_CHECKING:
+    from src.config import Settings
 
 
 class BedrockError(RuntimeError):
@@ -51,8 +55,11 @@ class InferenceResult:
 
 
 class BedrockLLM:
-    def __init__(self):
-        from src.config import settings
+    def __init__(self, *, settings: "Settings | None" = None):
+        if settings is None:
+            from src.config import settings as default_settings
+
+            settings = default_settings
 
         session = boto3.Session(
             profile_name=settings.aws_profile,

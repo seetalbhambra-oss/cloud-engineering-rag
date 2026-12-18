@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -9,10 +10,12 @@ from src.temperature_experiment import run_experiment
 
 
 @pytest.fixture
-def llm(monkeypatch):
-    monkeypatch.setenv("BEDROCK_MODEL_ID", "test-model")
+def llm():
+    settings = SimpleNamespace(
+        model_id="test-model", aws_profile="offline", aws_region="eu-north-1"
+    )
     with patch("src.llm.boto3.Session"):
-        model = BedrockLLM()
+        model = BedrockLLM(settings=settings)
     model.client.converse.return_value = {
         "output": {"message": {"content": [{"text": "Hello"}, {"text": " world"}]}},
         "usage": {"inputTokens": 7, "outputTokens": 2, "totalTokens": 9},

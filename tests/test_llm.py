@@ -2,6 +2,7 @@
 
 from contextlib import closing
 from os import devnull
+from types import SimpleNamespace
 from unittest.mock import ANY, patch
 
 import boto3
@@ -33,18 +34,14 @@ def runtime():
 
 
 @pytest.fixture
-def bedrock(runtime, monkeypatch):
-    monkeypatch.setenv("BEDROCK_MODEL_ID", MODEL)
+def bedrock(runtime):
+    settings = SimpleNamespace(
+        model_id=MODEL, aws_profile="offline", aws_region="eu-north-1"
+    )
     with Stubber(runtime) as stub:
-        with (
-            patch("src.llm.boto3.Session") as factory,
-            patch("src.config.settings") as settings,
-        ):
-            settings.model_id = MODEL
-            settings.aws_profile = "offline"
-            settings.aws_region = "eu-north-1"
+        with patch("src.llm.boto3.Session") as factory:
             factory.return_value.client.return_value = runtime
-            llm = BedrockLLM()
+            llm = BedrockLLM(settings=settings)
             factory.assert_called_once_with(
                 profile_name="offline", region_name="eu-north-1"
             )
