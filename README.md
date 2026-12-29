@@ -2,7 +2,7 @@
 
 A Python command-line project for answering cloud engineering questions with Amazon Bedrock. The goal is to use retrieval-augmented generation (RAG) to ground answers in relevant passages from cloud documentation and cite the sources.
 
-## Progress as of 18 December 2026
+## Progress as of 29 December 2026
 
 The application accepts a question in the terminal and sends it directly to Amazon Nova Lite through the Bedrock Converse API. Document retrieval and citations are still planned.
 
@@ -12,7 +12,7 @@ The application accepts a question in the terminal and sends it directly to Amaz
 | Bedrock client | Supports configurable temperature and output length |
 | Terminal input | Accepts repeated questions until you type `exit` |
 | Temperature experiment | Runs three independent requests at each of three temperatures |
-| Offline checks | 33 tests passed using mocks and stubbed Bedrock responses. Ruff passed |
+| Offline checks | 37 tests passed using mocks and stubbed Bedrock responses. Ruff passed |
 | Live inference | All nine Nova Lite calls succeeded on 18 December after AWS updated the quotas |
 
 ### Inference observability
@@ -30,6 +30,8 @@ The application accepts a question in the terminal and sends it directly to Amaz
 The original nine runs predate this instrumentation. Several answers appeared incomplete. Repeat the experiment to capture stop reasons and distinguish an output limit from a natural ending.
 
 A later live test asked “What is an AWS NAT Gateway?” Nova Lite reported 7 input tokens, 478 output tokens, 485 total tokens and 2,273 ms of latency. The stop reason was `end_turn`, so the model finished naturally within the 500-token output limit.
+
+To supply instructions separately from the user question, pass the optional keyword argument `system_prompt`. For example, `llm.generate("What is a NAT gateway?", system_prompt="Answer in two sentences.")`. Omitting it or passing `None` or an empty string leaves the `system` field out of the request.
 
 ### Input validation
 
@@ -61,7 +63,8 @@ uv run ruff check .
 | Test file | Tests | Coverage |
 | --- | ---: | --- |
 | `tests/test_inference.py` | 26 | Uses `unittest.mock` to check input validation, response parsing, terminal output, error handling and the nine-call experiment |
-| `tests/test_llm.py` | 7 | Uses `botocore.stub.Stubber` to check Converse request parameters, natural and filtered responses, and guidance for five AWS errors |
+| `tests/test_llm.py` | 10 | Uses `botocore.stub.Stubber` to check Converse request parameters, natural and filtered responses, and guidance for five AWS errors |
+| `tests/test_prompts.py` | 1 | Checks separation of the engineering policy, Terraform and system instructions |
 
 To run only the Bedrock client tests, use `uv run python -m pytest tests/test_llm.py -v`.
 

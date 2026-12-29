@@ -66,7 +66,20 @@ def expected_request(temperature=0.2, max_tokens=500):
     }
 
 
-def test_default_request_and_natural_stop(bedrock):
+@pytest.mark.parametrize(
+    "kwargs, extra",
+    [
+        pytest.param({}, {}, id="omitted"),
+        pytest.param({"system_prompt": None}, {}, id="none"),
+        pytest.param({"system_prompt": ""}, {}, id="empty"),
+        pytest.param(
+            {"system_prompt": "Answer briefly."},
+            {"system": [{"text": "Answer briefly."}]},
+            id="supplied",
+        ),
+    ],
+)
+def test_converse_system_field(bedrock, kwargs, extra):
     llm, stub = bedrock
     stub.add_response(
         "converse",
@@ -81,10 +94,10 @@ def test_default_request_and_natural_stop(bedrock):
             "usage": {"inputTokens": 7, "outputTokens": 4, "totalTokens": 11},
             "metrics": {"latencyMs": 245},
         },
-        expected_request(),
+        expected_request() | extra,
     )
 
-    result = llm.generate(PROMPT)
+    result = llm.generate(PROMPT, **kwargs)
 
     assert result.text == "A managed gateway."
     assert result.stop_reason == "end_turn"

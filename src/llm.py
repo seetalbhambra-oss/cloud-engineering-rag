@@ -81,6 +81,8 @@ class BedrockLLM:
         prompt: str,
         temperature: float = 0.2,
         max_tokens: int = 500,
+        *,
+        system_prompt: str | None = None,
     ) -> InferenceResult:
         """Validate inputs locally before submitting a Converse request."""
         if not isinstance(prompt, str):
@@ -98,20 +100,24 @@ class BedrockLLM:
         if max_tokens < 1:
             raise ValueError("max_tokens must be at least 1")
 
+        request = {
+            "modelId": self.model_id,
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [{"text": prompt}],
+                }
+            ],
+            "inferenceConfig": {
+                "temperature": temperature,
+                "maxTokens": max_tokens,
+            },
+        }
+        if system_prompt:
+            request["system"] = [{"text": system_prompt}]
+
         try:
-            response = self.client.converse(
-                modelId=self.model_id,
-                messages=[
-                    {
-                        "role": "user",
-                        "content": [{"text": prompt}],
-                    }
-                ],
-                inferenceConfig={
-                    "temperature": temperature,
-                    "maxTokens": max_tokens,
-                },
-            )
+            response = self.client.converse(**request)
         except ClientError as exc:
             raise BedrockError(exc) from exc
 

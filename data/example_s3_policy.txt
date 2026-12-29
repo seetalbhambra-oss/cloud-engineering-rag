@@ -1,0 +1,5 @@
+R1. All four bucket-level S3 Block Public Access settings must be enabled.
+R2. Bucket policies must not grant unconditional s3:GetObject access to Principal "*" on all objects.
+R3. All four account-level S3 Block Public Access settings must be enabled.
+R4. Versioning must be enabled on the deployed bucket.
+R5. Objects in the deployed bucket must not be readable anonymously.
