@@ -54,6 +54,22 @@ class InferenceResult:
         )
 
 
+def create_runtime_client(settings: "Settings"):
+    session = boto3.Session(
+        profile_name=settings.aws_profile,
+        region_name=settings.aws_region,
+    )
+
+    return session.client(
+        "bedrock-runtime",
+        config=Config(
+            connect_timeout=5,
+            read_timeout=60,
+            retries={"mode": "standard", "total_max_attempts": 3},
+        ),
+    )
+
+
 class BedrockLLM:
     def __init__(self, *, settings: "Settings | None" = None):
         if settings is None:
@@ -61,19 +77,7 @@ class BedrockLLM:
 
             settings = default_settings
 
-        session = boto3.Session(
-            profile_name=settings.aws_profile,
-            region_name=settings.aws_region,
-        )
-
-        self.client = session.client(
-            "bedrock-runtime",
-            config=Config(
-                connect_timeout=5,
-                read_timeout=60,
-                retries={"mode": "standard", "total_max_attempts": 3},
-            ),
-        )
+        self.client = create_runtime_client(settings)
         self.model_id = settings.model_id
 
     def generate(

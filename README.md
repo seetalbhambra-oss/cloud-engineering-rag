@@ -12,7 +12,7 @@ The application accepts a question in the terminal and sends it directly to Amaz
 | Bedrock client | Supports configurable temperature and output length |
 | Terminal input | Accepts repeated questions until you type `exit` |
 | Temperature experiment | Runs three independent requests at each of three temperatures |
-| Offline checks | 68 tests passed using mocks and stubbed Bedrock responses. Ruff passed |
+| Offline checks | 73 tests passed using mocks and stubbed Bedrock responses. Ruff passed |
 | Live inference | All nine Nova Lite calls succeeded on 18 December after AWS updated the quotas |
 
 ### Inference observability
@@ -66,6 +66,7 @@ uv run ruff check .
 | `tests/test_llm.py` | 10 | Uses `botocore.stub.Stubber` to check Converse request parameters, natural and filtered responses, and guidance for five AWS errors |
 | `tests/test_prompts.py` | 1 | Checks separation of the engineering policy, Terraform and system instructions |
 | `tests/test_review.py` | 14 | Checks JSON validation, policy coverage, incomplete responses and CLI output |
+| `tests/test_embeddings.py` | 5 | Checks Titan requests, vectors, input validation and service errors |
 | `tests/test_reviewer.py` | 17 | Checks bounded corrections, validation feedback and stop reasons |
 
 To run only the Bedrock client tests, use `uv run python -m pytest tests/test_llm.py -v`.
@@ -80,7 +81,20 @@ Create a local `.env` file in the repository root. Replace `ai-lab` with an auth
 AWS_PROFILE=ai-lab
 AWS_REGION=eu-north-1
 BEDROCK_MODEL_ID=amazon.nova-lite-v1:0
+BEDROCK_EMBEDDING_MODEL_ID=amazon.titan-embed-text-v2:0
 ```
+
+### Generate an embedding
+
+Run `uv run python -m src.embeddings` and enter one question or passage. Titan V2 is the default embedding model, so the embedding environment variable is optional. Nova Lite continues to generate answers.
+
+```python
+from src.embeddings import BedrockEmbeddings
+
+vector = BedrockEmbeddings().embed("What is an AWS NAT Gateway?")
+```
+
+The result is a normalized 1,024-element NumPy float32 vector. The command previews the vector without storing it.
 
 ### Ask questions
 
